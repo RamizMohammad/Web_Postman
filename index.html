@@ -1,0 +1,1866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Postwoman — API Tester</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d1117;
+    --bg-elev: #161b22;
+    --bg-elev-2: #1c232c;
+    --border: #30363d;
+    --border-soft: #21262d;
+    --text: #e6edf3;
+    --text-dim: #8b949e;
+    --text-muted: #6e7681;
+    --accent: #ff7b29;
+    --accent-glow: rgba(255, 123, 41, 0.15);
+    --green: #3fb950;
+    --red: #f85149;
+    --yellow: #d29922;
+    --blue: #58a6ff;
+    --purple: #bc8cff;
+    --cyan: #39c5cf;
+    --mono: 'JetBrains Mono', ui-monospace, Menlo, Monaco, monospace;
+    --sans: 'Inter', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 13px; -webkit-font-smoothing: antialiased; }
+
+  .app { display: grid; grid-template-rows: 44px 1fr 24px; height: 100vh; }
+
+  .titlebar { background: linear-gradient(180deg, #0d1117, #0a0d12); border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 16px; gap: 16px; user-select: none; }
+  .logo { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-weight: 700; letter-spacing: -0.02em; }
+  .logo-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+  .logo-text { color: var(--text); }
+  .logo-text span { color: var(--accent); }
+
+  .env-selector {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    cursor: pointer;
+    outline: none;
+    margin-left: 12px;
+  }
+  .env-selector:hover { border-color: var(--accent); }
+
+  .titlebar-actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .icon-btn { background: transparent; border: 1px solid transparent; color: var(--text-dim); width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; cursor: pointer; transition: all 0.15s; }
+  .icon-btn:hover { background: var(--bg-elev); color: var(--text); border-color: var(--border); }
+  .icon-btn.text-btn { width: auto; padding: 0 10px; font-size: 11px; font-family: var(--mono); }
+
+  .main { display: grid; grid-template-columns: 280px 1fr; overflow: hidden; }
+
+  /* SIDEBAR */
+  .sidebar { background: var(--bg-elev); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+  .sidebar-tabs { display: flex; border-bottom: 1px solid var(--border); background: var(--bg-elev-2); }
+  .sidebar-tab { flex: 1; background: transparent; border: none; color: var(--text-dim); padding: 8px; cursor: pointer; font-size: 11px; font-family: var(--mono); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 2px solid transparent; transition: all 0.15s; }
+  .sidebar-tab:hover { color: var(--text); }
+  .sidebar-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .sidebar-header { padding: 10px 12px; display: flex; gap: 8px; }
+
+  .btn { background: var(--bg-elev-2); border: 1px solid var(--border); color: var(--text); padding: 6px 12px; border-radius: 6px; cursor: pointer; font-family: var(--sans); font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s; }
+  .btn:hover { background: var(--border); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #1a0a00; font-weight: 600; }
+  .btn-primary:hover { background: #ff8d44; border-color: #ff8d44; }
+  .btn-block { width: 100%; justify-content: center; }
+
+  .sidebar-search { padding: 0 12px 10px; }
+  .search-input { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 6px; font-family: var(--mono); font-size: 12px; outline: none; transition: border-color 0.15s; }
+  .search-input:focus { border-color: var(--accent); }
+
+  .history-list { flex: 1; overflow-y: auto; padding: 4px 8px 12px; }
+  .history-section-title { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); padding: 12px 8px 6px; font-weight: 600; }
+
+  .history-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; transition: background 0.1s; border: 1px solid transparent; }
+  .history-item:hover { background: var(--bg-elev-2); }
+  .history-item.active { background: var(--bg-elev-2); border-color: var(--border); }
+
+  .history-method { font-family: var(--mono); font-size: 10px; font-weight: 700; min-width: 40px; text-align: left; }
+  .method-GET { color: var(--green); }
+  .method-POST { color: var(--yellow); }
+  .method-PUT { color: var(--blue); }
+  .method-DELETE { color: var(--red); }
+  .method-PATCH { color: var(--purple); }
+  .method-HEAD, .method-OPTIONS { color: var(--text-dim); }
+
+  .history-url { flex: 1; font-family: var(--mono); font-size: 11px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .history-name { color: var(--text); font-weight: 500; }
+  .history-delete { opacity: 0; background: transparent; border: none; color: var(--text-muted); cursor: pointer; padding: 2px; border-radius: 4px; }
+  .history-item:hover .history-delete { opacity: 1; }
+  .history-delete:hover { color: var(--red); background: rgba(248,81,73,0.1); }
+
+  .empty-state { padding: 24px 16px; text-align: center; color: var(--text-muted); font-size: 12px; font-family: var(--mono); }
+
+  /* WORKSPACE */
+  .workspace { display: grid; grid-template-rows: auto 1fr; overflow: hidden; background: var(--bg); position: relative; }
+
+  .request-bar { display: flex; gap: 8px; padding: 12px 16px; background: var(--bg-elev); border-bottom: 1px solid var(--border); align-items: center; }
+  .method-select { background: var(--bg-elev-2); border: 1px solid var(--border); color: var(--text); padding: 8px 10px; border-radius: 6px; font-family: var(--mono); font-weight: 700; font-size: 12px; cursor: pointer; outline: none; min-width: 90px; }
+  .method-select:focus { border-color: var(--accent); }
+  .url-input { flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 6px; font-family: var(--mono); font-size: 13px; outline: none; transition: border-color 0.15s; }
+  .url-input:focus { border-color: var(--accent); }
+  .send-btn { background: var(--accent); border: 1px solid var(--accent); color: #1a0a00; padding: 8px 24px; border-radius: 6px; cursor: pointer; font-family: var(--sans); font-weight: 700; font-size: 13px; letter-spacing: 0.02em; transition: all 0.15s; box-shadow: 0 0 0 0 var(--accent-glow); }
+  .send-btn:hover { background: #ff8d44; box-shadow: 0 0 0 4px var(--accent-glow); }
+  .send-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+  .split-container { display: grid; grid-template-rows: 1fr 6px 1fr; overflow: hidden; }
+  .panel { overflow: hidden; display: flex; flex-direction: column; background: var(--bg); }
+
+  .panel-tabs { display: flex; background: var(--bg-elev); border-bottom: 1px solid var(--border); padding: 0 12px; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  .panel-tabs::-webkit-scrollbar { display: none; }
+  .tab { background: transparent; border: none; color: var(--text-dim); padding: 10px 14px; cursor: pointer; font-family: var(--sans); font-size: 12px; font-weight: 500; border-bottom: 2px solid transparent; transition: all 0.15s; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+  .tab-badge { background: var(--bg-elev-2); color: var(--text-dim); font-family: var(--mono); font-size: 10px; padding: 1px 6px; border-radius: 8px; border: 1px solid var(--border); }
+  .tab.active .tab-badge { background: var(--accent-glow); color: var(--accent); border-color: transparent; }
+
+  .panel-content { flex: 1; overflow: auto; padding: 12px 16px; }
+  .panel-pane { display: none; }
+  .panel-pane.active { display: block; }
+
+  .resize-handle { background: var(--border-soft); cursor: row-resize; position: relative; transition: background 0.15s; }
+  .resize-handle:hover, .resize-handle.dragging { background: var(--accent); }
+
+  /* KV TABLES */
+  .kv-row { display: grid; grid-template-columns: 24px 1fr 1fr 32px; align-items: center; border-bottom: 1px solid var(--border-soft); }
+  .kv-row.kv-file { grid-template-columns: 24px 1fr 1.5fr 32px; }
+  .kv-row.header-row { background: var(--bg-elev); color: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; font-family: var(--sans); font-weight: 600; padding: 6px 0; }
+  .kv-cell { padding: 0 8px; }
+  .kv-checkbox { display: grid; place-items: center; padding: 8px; }
+  .kv-input { width: 100%; background: transparent; border: none; color: var(--text); padding: 8px; font-family: var(--mono); font-size: 12px; outline: none; }
+  .kv-input::placeholder { color: var(--text-muted); }
+  .kv-input:focus { background: var(--bg-elev-2); }
+  .kv-delete { background: transparent; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; border-radius: 4px; opacity: 0.5; }
+  .kv-delete:hover { color: var(--red); opacity: 1; }
+  .add-row { padding: 8px 12px; margin-top: 4px; display: flex; gap: 8px; }
+
+  /* form-data type toggle */
+  .kv-type-toggle { display: flex; background: var(--bg-elev-2); border: 1px solid var(--border); border-radius: 4px; margin: 4px; overflow: hidden; }
+  .kv-type-toggle button { background: transparent; border: none; color: var(--text-dim); padding: 4px 8px; cursor: pointer; font-family: var(--mono); font-size: 10px; transition: all 0.15s; }
+  .kv-type-toggle button.active { background: var(--accent); color: #1a0a00; font-weight: 700; }
+
+  .file-input-wrapper { display: flex; align-items: center; gap: 8px; padding: 4px 8px; }
+  .file-input-wrapper input[type="file"] { display: none; }
+  .file-pick-btn { background: var(--bg-elev-2); border: 1px solid var(--border); color: var(--text); padding: 4px 10px; border-radius: 4px; font-family: var(--mono); font-size: 11px; cursor: pointer; white-space: nowrap; }
+  .file-pick-btn:hover { background: var(--border); border-color: var(--accent); color: var(--accent); }
+  .file-info { font-family: var(--mono); font-size: 11px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .file-info strong { color: var(--cyan); }
+
+  /* File preview card */
+  .file-preview-card {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    margin: 12px 0;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  .file-preview-thumb {
+    width: 80px;
+    height: 80px;
+    border-radius: 6px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .file-preview-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .file-preview-thumb svg { color: var(--text-dim); }
+  .file-preview-info { flex: 1; font-family: var(--mono); font-size: 12px; min-width: 0; }
+  .file-preview-name { color: var(--text); font-weight: 600; word-break: break-all; margin-bottom: 4px; }
+  .file-preview-meta { color: var(--text-dim); font-size: 11px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .file-preview-meta span { display: flex; align-items: center; gap: 4px; }
+  .file-preview-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+  /* Body editor */
+  .body-toolbar { display: flex; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--border-soft); margin-bottom: 8px; flex-wrap: wrap; }
+  .body-type { background: transparent; border: 1px solid transparent; color: var(--text-dim); padding: 4px 10px; border-radius: 4px; cursor: pointer; font-family: var(--mono); font-size: 11px; transition: all 0.15s; }
+  .body-type:hover { color: var(--text); }
+  .body-type.active { background: var(--bg-elev-2); border-color: var(--border); color: var(--accent); }
+  .body-textarea { width: 100%; min-height: 200px; background: var(--bg-elev); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 6px; font-family: var(--mono); font-size: 12px; resize: vertical; outline: none; line-height: 1.5; tab-size: 2; }
+  .body-textarea:focus { border-color: var(--accent); }
+  .body-action-row { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 8px; }
+
+  .body-binary-drop {
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    padding: 32px;
+    text-align: center;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .body-binary-drop:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
+  .body-binary-drop.dragover { border-color: var(--accent); background: var(--accent-glow); color: var(--accent); }
+
+  .ghost-btn { background: transparent; border: 1px solid var(--border); color: var(--text-dim); padding: 4px 10px; border-radius: 4px; cursor: pointer; font-family: var(--mono); font-size: 11px; transition: all 0.15s; }
+  .ghost-btn:hover { color: var(--text); border-color: var(--text-dim); }
+  .ghost-btn.danger:hover { color: var(--red); border-color: var(--red); }
+
+  /* Response */
+  .response-meta { display: flex; gap: 16px; padding: 8px 16px; background: var(--bg-elev); border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 11px; align-items: center; flex-wrap: wrap; }
+  .meta-item { display: flex; align-items: center; gap: 6px; color: var(--text-dim); }
+  .meta-label { color: var(--text-muted); text-transform: uppercase; font-size: 10px; letter-spacing: 0.06em; }
+  .status-pill { padding: 2px 8px; border-radius: 4px; font-weight: 700; font-family: var(--mono); }
+  .status-2xx { background: rgba(63,185,80,0.15); color: var(--green); }
+  .status-3xx { background: rgba(88,166,255,0.15); color: var(--blue); }
+  .status-4xx { background: rgba(210,153,34,0.15); color: var(--yellow); }
+  .status-5xx, .status-err { background: rgba(248,81,73,0.15); color: var(--red); }
+
+  .response-body { font-family: var(--mono); font-size: 12px; line-height: 1.6; white-space: pre; overflow: auto; }
+  .response-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text-muted); gap: 12px; text-align: center; padding: 32px; }
+  .response-placeholder .pulse { width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--border); display: grid; place-items: center; color: var(--text-dim); }
+  .response-placeholder-title { font-family: var(--mono); font-size: 13px; color: var(--text-dim); }
+  .response-placeholder-hint { font-size: 11px; color: var(--text-muted); font-family: var(--mono); }
+
+  /* Response previews */
+  .response-preview-image {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: repeating-linear-gradient(45deg, var(--bg-elev), var(--bg-elev) 10px, var(--bg) 10px, var(--bg) 20px);
+    border-radius: 8px;
+    min-height: 200px;
+  }
+  .response-preview-image img { max-width: 100%; max-height: 600px; border-radius: 4px; box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
+
+  .response-preview-pdf, .response-preview-video, .response-preview-audio {
+    width: 100%;
+    border-radius: 8px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+  }
+  .response-preview-pdf { height: 600px; }
+
+  .preview-toolbar {
+    display: flex;
+    gap: 8px;
+    padding: 8px 0;
+    margin-bottom: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .preview-info { font-family: var(--mono); font-size: 11px; color: var(--text-dim); margin-right: auto; }
+
+  /* JSON syntax */
+  .json-key { color: var(--blue); }
+  .json-string { color: var(--green); }
+  .json-number { color: var(--purple); }
+  .json-boolean { color: var(--yellow); }
+  .json-null { color: var(--red); }
+
+  /* Status bar */
+  .statusbar { background: var(--bg-elev); border-top: 1px solid var(--border); display: flex; align-items: center; padding: 0 12px; gap: 16px; font-family: var(--mono); font-size: 10px; color: var(--text-muted); }
+  .statusbar-item { display: flex; align-items: center; gap: 4px; }
+  .statusbar-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+
+  /* Scrollbars */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 5px; border: 2px solid var(--bg); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+  /* Toast */
+  .toast { position: fixed; bottom: 40px; right: 20px; background: var(--bg-elev-2); border: 1px solid var(--border); color: var(--text); padding: 10px 16px; border-radius: 8px; font-size: 12px; font-family: var(--mono); box-shadow: 0 8px 24px rgba(0,0,0,0.4); transform: translateX(120%); transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1); z-index: 1000; }
+  .toast.show { transform: translateX(0); }
+  .toast.success { border-color: var(--green); }
+  .toast.error { border-color: var(--red); }
+
+  .loading-bar { position: absolute; top: 0; left: 0; height: 2px; background: var(--accent); transition: width 0.2s, opacity 0.2s; box-shadow: 0 0 8px var(--accent); z-index: 100; }
+
+  /* Auth fields */
+  .auth-fields { display: grid; gap: 10px; max-width: 600px; }
+  .field-group { display: grid; gap: 4px; }
+  .field-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); font-weight: 600; }
+  .field-input { background: var(--bg-elev); border: 1px solid var(--border); color: var(--text); padding: 8px 10px; border-radius: 6px; font-family: var(--mono); font-size: 12px; outline: none; }
+  .field-input:focus { border-color: var(--accent); }
+  .auth-type-select { background: var(--bg-elev); border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 6px; font-family: var(--mono); font-size: 12px; outline: none; margin-bottom: 12px; }
+
+  /* Checkbox */
+  input[type="checkbox"] { appearance: none; width: 14px; height: 14px; border: 1px solid var(--border); border-radius: 3px; background: var(--bg); cursor: pointer; position: relative; transition: all 0.15s; }
+  input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
+  input[type="checkbox"]:checked::after { content: ''; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid #1a0a00; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center; z-index: 999;
+  }
+  .modal-backdrop.show { display: flex; }
+  .modal {
+    background: var(--bg-elev); border: 1px solid var(--border); border-radius: 12px;
+    width: 90%; max-width: 600px; max-height: 80vh; display: flex; flex-direction: column;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+  }
+  .modal-header {
+    padding: 14px 20px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .modal-title { font-family: var(--mono); font-weight: 700; color: var(--text); }
+  .modal-body { padding: 20px; overflow-y: auto; flex: 1; }
+  .modal-footer { padding: 12px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+  .modal-textarea { width: 100%; min-height: 200px; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 6px; font-family: var(--mono); font-size: 12px; outline: none; resize: vertical; }
+  .modal-textarea:focus { border-color: var(--accent); }
+
+  /* Env editor */
+  .env-row { display: grid; grid-template-columns: 1fr 1fr 32px; gap: 8px; margin-bottom: 6px; align-items: center; }
+  .env-row input { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 4px; font-family: var(--mono); font-size: 12px; outline: none; }
+  .env-row input:focus { border-color: var(--accent); }
+  .env-section { margin-bottom: 20px; }
+  .env-section-title { font-family: var(--mono); font-size: 11px; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+  /* Variable highlighting */
+  .var-highlight { color: var(--cyan); }
+
+  /* Tooltip for vars */
+  .url-input.has-vars { font-style: italic; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="titlebar">
+    <div class="logo">
+      <div class="logo-dot"></div>
+      <div class="logo-text">post<span>woman</span></div>
+    </div>
+    <select class="env-selector" id="envSelector" title="Active environment">
+      <option value="">No environment</option>
+    </select>
+    <button class="icon-btn text-btn" id="manageEnvBtn" title="Manage environments">⚙ env</button>
+
+    <div class="titlebar-actions">
+      <button class="icon-btn text-btn" id="curlImportBtn" title="Import from cURL">↘ cURL</button>
+      <button class="icon-btn text-btn" id="curlExportBtn" title="Copy as cURL">↗ cURL</button>
+      <button class="icon-btn" id="saveBtn" title="Save to collection">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+      </button>
+      <button class="icon-btn" id="exportBtn" title="Export data">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+      </button>
+      <button class="icon-btn" id="importBtn" title="Import data">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="main">
+    <aside class="sidebar">
+      <div class="sidebar-tabs">
+        <button class="sidebar-tab active" data-stab="history">History</button>
+        <button class="sidebar-tab" data-stab="collections">Saved</button>
+      </div>
+      <div class="sidebar-header">
+        <button class="btn btn-primary btn-block" id="newRequestBtn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+          New Request
+        </button>
+      </div>
+      <div class="sidebar-search">
+        <input type="text" class="search-input" id="searchSidebar" placeholder="$ filter...">
+      </div>
+      <div class="history-list" id="sidebarList">
+        <div class="empty-state">no requests yet</div>
+      </div>
+    </aside>
+
+    <section class="workspace">
+      <div class="loading-bar" id="loadingBar" style="width:0; opacity:0;"></div>
+
+      <div class="request-bar">
+        <select class="method-select" id="methodSelect">
+          <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
+        </select>
+        <input type="text" class="url-input" id="urlInput" placeholder="https://api.example.com/users  —  use {{var}} for env vars" spellcheck="false">
+        <button class="send-btn" id="sendBtn">SEND</button>
+      </div>
+
+      <div class="split-container" id="splitContainer">
+        <!-- REQUEST PANEL -->
+        <div class="panel">
+          <div class="panel-tabs">
+            <button class="tab active" data-pane="params">Params <span class="tab-badge" id="paramsBadge">0</span></button>
+            <button class="tab" data-pane="headers">Headers <span class="tab-badge" id="headersBadge">1</span></button>
+            <button class="tab" data-pane="auth">Authorization</button>
+            <button class="tab" data-pane="body">Body <span class="tab-badge" id="bodyBadge" style="display:none;">●</span></button>
+          </div>
+          <div class="panel-content">
+            <div class="panel-pane active" id="pane-params">
+              <div class="kv-row header-row"><div></div><div class="kv-cell">KEY</div><div class="kv-cell">VALUE</div><div></div></div>
+              <div id="paramsList"></div>
+              <div class="add-row"><button class="ghost-btn" onclick="addKVRow('params')">+ Add parameter</button></div>
+            </div>
+
+            <div class="panel-pane" id="pane-headers">
+              <div class="kv-row header-row"><div></div><div class="kv-cell">KEY</div><div class="kv-cell">VALUE</div><div></div></div>
+              <div id="headersList"></div>
+              <div class="add-row">
+                <button class="ghost-btn" onclick="addKVRow('headers')">+ Add header</button>
+                <button class="ghost-btn" onclick="addPresetHeaders()">+ Common headers</button>
+              </div>
+            </div>
+
+            <div class="panel-pane" id="pane-auth">
+              <select class="auth-type-select" id="authType">
+                <option value="none">No Auth</option>
+                <option value="bearer">Bearer Token</option>
+                <option value="basic">Basic Auth</option>
+                <option value="apikey">API Key</option>
+              </select>
+              <div class="auth-fields" id="authFields"></div>
+            </div>
+
+            <div class="panel-pane" id="pane-body" style="display:none; flex-direction:column;">
+              <div class="body-toolbar">
+                <button class="body-type active" data-body="none">none</button>
+                <button class="body-type" data-body="json">json</button>
+                <button class="body-type" data-body="text">text</button>
+                <button class="body-type" data-body="xml">xml</button>
+                <button class="body-type" data-body="form">form-urlencoded</button>
+                <button class="body-type" data-body="multipart">form-data</button>
+                <button class="body-type" data-body="binary">binary</button>
+              </div>
+
+              <div id="bodyNone" style="color:var(--text-muted); font-family:var(--mono); font-size:12px; padding:24px 0;">This request does not have a body.</div>
+
+              <div id="bodyEditor" style="display:none; flex-direction:column;">
+                <div class="body-action-row" id="bodyEditorActions">
+                  <span class="preview-info" id="bodyEditorInfo"></span>
+                  <button class="ghost-btn" onclick="beautifyJSON()">Beautify</button>
+                  <button class="ghost-btn" onclick="minifyJSON()">Minify</button>
+                </div>
+                <textarea class="body-textarea" id="bodyTextarea" spellcheck="false"></textarea>
+              </div>
+
+              <div id="bodyForm" style="display:none;">
+                <div class="kv-row header-row"><div></div><div class="kv-cell">KEY</div><div class="kv-cell">VALUE</div><div></div></div>
+                <div id="formList"></div>
+                <div class="add-row"><button class="ghost-btn" onclick="addKVRow('form')">+ Add field</button></div>
+              </div>
+
+              <div id="bodyMultipart" style="display:none;">
+                <div class="kv-row header-row"><div></div><div class="kv-cell">KEY</div><div class="kv-cell">VALUE / FILE</div><div></div></div>
+                <div id="multipartList"></div>
+                <div class="add-row">
+                  <button class="ghost-btn" onclick="addMultipartRow('text')">+ Add text field</button>
+                  <button class="ghost-btn" onclick="addMultipartRow('file')">+ Add file field</button>
+                </div>
+                <div id="multipartPreviews" style="margin-top:16px;"></div>
+              </div>
+
+              <div id="bodyBinary" style="display:none;">
+                <div class="body-binary-drop" id="binaryDrop">
+                  <div style="font-size:24px; margin-bottom:8px;">📎</div>
+                  <div>Click or drag a file to attach</div>
+                  <div style="font-size:10px; color:var(--text-muted); margin-top:4px;">Sent as raw request body</div>
+                </div>
+                <input type="file" id="binaryFileInput" style="display:none;">
+                <div id="binaryPreview"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="resize-handle" id="resizeHandle"></div>
+
+        <!-- RESPONSE PANEL -->
+        <div class="panel">
+          <div class="panel-tabs" id="responseTabs">
+            <button class="tab active" data-pane="resBody">Body</button>
+            <button class="tab" data-pane="resHeaders">Headers <span class="tab-badge" id="resHeadersBadge">0</span></button>
+            <button class="tab" data-pane="resCookies">Cookies <span class="tab-badge" id="resCookiesBadge">0</span></button>
+          </div>
+          <div class="response-meta" id="responseMeta" style="display:none;">
+            <div class="meta-item"><span class="meta-label">Status</span><span class="status-pill" id="metaStatus">—</span></div>
+            <div class="meta-item"><span class="meta-label">Time</span><span id="metaTime">—</span></div>
+            <div class="meta-item"><span class="meta-label">Size</span><span id="metaSize">—</span></div>
+            <div class="meta-item"><span class="meta-label">Type</span><span id="metaType">—</span></div>
+            <div style="margin-left:auto; display:flex; gap:6px;">
+              <button class="ghost-btn" onclick="copyResponse()">Copy</button>
+              <button class="ghost-btn" onclick="downloadResponse()">Download</button>
+            </div>
+          </div>
+          <div class="panel-content" id="responsePanel">
+            <div class="response-placeholder">
+              <div class="pulse">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+              </div>
+              <div class="response-placeholder-title">awaiting response</div>
+              <div class="response-placeholder-hint">enter a URL and hit SEND (Ctrl+Enter)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="statusbar">
+    <div class="statusbar-item"><div class="statusbar-dot"></div><span id="connStatus">ready</span></div>
+    <div class="statusbar-item">requests sent: <strong id="reqCount">0</strong></div>
+    <div class="statusbar-item">env: <strong id="envLabel">none</strong></div>
+    <div class="statusbar-item" style="margin-left:auto;">postwoman v2.0 · all data stays in your browser</div>
+  </footer>
+</div>
+
+<!-- MODALS -->
+<div class="modal-backdrop" id="envModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Environments</div>
+      <button class="icon-btn" onclick="closeModal('envModal')">✕</button>
+    </div>
+    <div class="modal-body" id="envModalBody"></div>
+    <div class="modal-footer">
+      <button class="ghost-btn" onclick="createEnvironment()">+ New environment</button>
+      <button class="btn btn-primary" onclick="closeModal('envModal')">Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="curlModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="curlModalTitle">Import from cURL</div>
+      <button class="icon-btn" onclick="closeModal('curlModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <textarea class="modal-textarea" id="curlTextarea" placeholder="curl -X POST https://api.example.com/users -H 'Authorization: Bearer xxx' -d '{&quot;name&quot;:&quot;test&quot;}'"></textarea>
+      <div id="curlHint" style="margin-top:8px; font-family:var(--mono); font-size:11px; color:var(--text-muted);"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="ghost-btn" onclick="closeModal('curlModal')">Cancel</button>
+      <button class="btn btn-primary" id="curlActionBtn">Import</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="saveModal">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-header">
+      <div class="modal-title">Save Request</div>
+      <button class="icon-btn" onclick="closeModal('saveModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field-group">
+        <label class="field-label">Name</label>
+        <input class="field-input" id="saveName" placeholder="e.g. Login user">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="ghost-btn" onclick="closeModal('saveModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmSave()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ============ STATE ============
+  const state = {
+    method: 'GET',
+    url: '',
+    params: [{ enabled: true, key: '', value: '' }],
+    headers: [{ enabled: true, key: 'Accept', value: '*/*' }],
+    auth: { type: 'none', token: '', username: '', password: '', apiKey: '', apiKeyName: 'X-API-Key', apiKeyIn: 'header' },
+    bodyType: 'none',
+    bodyText: '',
+    bodyForm: [{ enabled: true, key: '', value: '' }],
+    bodyMultipart: [{ enabled: true, key: '', value: '', type: 'text', file: null }],
+    bodyBinaryFile: null,
+    history: [],
+    collections: [],
+    environments: [],
+    activeEnv: '',
+    reqCount: 0,
+    lastResponseBlob: null,
+    lastResponseText: '',
+    lastResponseContentType: '',
+    lastResponseFilename: 'response.bin'
+  };
+
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => document.querySelectorAll(sel);
+
+  function showToast(msg, type = '') {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.className = 'toast show ' + type;
+    setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  function escapeAttr(s) { return String(s ?? '').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+  function escapeHTML(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  // ============ ENV VAR SUBSTITUTION ============
+  function getActiveEnvVars() {
+    const env = state.environments.find(e => e.id === state.activeEnv);
+    if (!env) return {};
+    const map = {};
+    env.vars.forEach(v => { if (v.key) map[v.key] = v.value; });
+    return map;
+  }
+
+  function substituteVars(str) {
+    if (!str) return str;
+    const vars = getActiveEnvVars();
+    return String(str).replace(/\{\{([^}]+)\}\}/g, (m, name) => {
+      const trimmed = name.trim();
+      return vars[trimmed] !== undefined ? vars[trimmed] : m;
+    });
+  }
+
+  // ============ KEY-VALUE ROWS ============
+  function renderKVList(target) {
+    const map = { params: 'paramsList', headers: 'headersList', form: 'formList' };
+    const arr = target === 'params' ? state.params : target === 'headers' ? state.headers : state.bodyForm;
+    const container = document.getElementById(map[target]);
+    container.innerHTML = '';
+    arr.forEach((row, idx) => {
+      const div = document.createElement('div');
+      div.className = 'kv-row';
+      div.innerHTML = `
+        <div class="kv-checkbox"><input type="checkbox" ${row.enabled ? 'checked' : ''} data-idx="${idx}" data-field="enabled"></div>
+        <div><input class="kv-input" type="text" placeholder="key" value="${escapeAttr(row.key)}" data-idx="${idx}" data-field="key"></div>
+        <div><input class="kv-input" type="text" placeholder="value" value="${escapeAttr(row.value)}" data-idx="${idx}" data-field="value"></div>
+        <button class="kv-delete" data-idx="${idx}" title="Remove">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>`;
+      div.querySelectorAll('input').forEach(inp => {
+        inp.addEventListener('input', (e) => {
+          const i = +e.target.dataset.idx;
+          const f = e.target.dataset.field;
+          if (f === 'enabled') arr[i][f] = e.target.checked;
+          else arr[i][f] = e.target.value;
+          updateBadges();
+        });
+      });
+      div.querySelector('.kv-delete').addEventListener('click', () => {
+        arr.splice(idx, 1);
+        if (arr.length === 0) arr.push({ enabled: true, key: '', value: '' });
+        renderKVList(target);
+        updateBadges();
+      });
+      container.appendChild(div);
+    });
+  }
+
+  function addKVRow(target) {
+    const arr = target === 'params' ? state.params : target === 'headers' ? state.headers : state.bodyForm;
+    arr.push({ enabled: true, key: '', value: '' });
+    renderKVList(target);
+  }
+
+  function addPresetHeaders() {
+    const presets = [
+      { key: 'Content-Type', value: 'application/json' },
+      { key: 'User-Agent', value: 'Postwoman/2.0' },
+      { key: 'Accept-Encoding', value: 'gzip, deflate' }
+    ];
+    presets.forEach(p => {
+      if (!state.headers.find(h => h.key.toLowerCase() === p.key.toLowerCase())) {
+        state.headers.push({ enabled: true, ...p });
+      }
+    });
+    renderKVList('headers');
+    updateBadges();
+    showToast('Common headers added');
+  }
+
+  // ============ MULTIPART (form-data) ============
+  function renderMultipart() {
+    const container = $('#multipartList');
+    container.innerHTML = '';
+    state.bodyMultipart.forEach((row, idx) => {
+      const div = document.createElement('div');
+      div.className = 'kv-row kv-file';
+      const valueCell = row.type === 'file'
+        ? `<div class="file-input-wrapper">
+             <input type="file" id="mpFile_${idx}">
+             <button class="file-pick-btn" onclick="document.getElementById('mpFile_${idx}').click()">Choose file</button>
+             <div class="file-info">${row.file ? `<strong>${escapeHTML(row.file.name)}</strong> · ${formatBytes(row.file.size)}` : '<em>no file selected</em>'}</div>
+           </div>`
+        : `<input class="kv-input" type="text" placeholder="value" value="${escapeAttr(row.value)}" data-idx="${idx}" data-field="value">`;
+
+      div.innerHTML = `
+        <div class="kv-checkbox"><input type="checkbox" ${row.enabled ? 'checked' : ''} data-idx="${idx}" data-field="enabled"></div>
+        <div style="display:flex; align-items:center; gap:4px;">
+          <input class="kv-input" type="text" placeholder="key" value="${escapeAttr(row.key)}" data-idx="${idx}" data-field="key" style="flex:1;">
+          <div class="kv-type-toggle">
+            <button class="${row.type === 'text' ? 'active' : ''}" data-mp-type="text" data-idx="${idx}">Text</button>
+            <button class="${row.type === 'file' ? 'active' : ''}" data-mp-type="file" data-idx="${idx}">File</button>
+          </div>
+        </div>
+        <div>${valueCell}</div>
+        <button class="kv-delete" data-idx="${idx}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      `;
+
+      // bind text inputs
+      div.querySelectorAll('input.kv-input, input[type="checkbox"]').forEach(inp => {
+        inp.addEventListener('input', (e) => {
+          const i = +e.target.dataset.idx;
+          const f = e.target.dataset.field;
+          if (f === 'enabled') state.bodyMultipart[i][f] = e.target.checked;
+          else state.bodyMultipart[i][f] = e.target.value;
+          updateBadges();
+        });
+      });
+
+      // bind type toggle
+      div.querySelectorAll('[data-mp-type]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = +btn.dataset.idx;
+          state.bodyMultipart[i].type = btn.dataset.mpType;
+          if (btn.dataset.mpType === 'text') {
+            state.bodyMultipart[i].file = null;
+          } else {
+            state.bodyMultipart[i].value = '';
+          }
+          renderMultipart();
+          renderMultipartPreviews();
+        });
+      });
+
+      // bind file input
+      const fileInput = div.querySelector('input[type="file"]');
+      if (fileInput) {
+        fileInput.addEventListener('change', (e) => {
+          state.bodyMultipart[idx].file = e.target.files[0] || null;
+          renderMultipart();
+          renderMultipartPreviews();
+          updateBadges();
+        });
+      }
+
+      div.querySelector('.kv-delete').addEventListener('click', () => {
+        state.bodyMultipart.splice(idx, 1);
+        if (state.bodyMultipart.length === 0) state.bodyMultipart.push({ enabled: true, key: '', value: '', type: 'text', file: null });
+        renderMultipart();
+        renderMultipartPreviews();
+        updateBadges();
+      });
+
+      container.appendChild(div);
+    });
+  }
+
+  function addMultipartRow(type) {
+    state.bodyMultipart.push({ enabled: true, key: '', value: '', type, file: null });
+    renderMultipart();
+  }
+
+  function renderMultipartPreviews() {
+    const container = $('#multipartPreviews');
+    const files = state.bodyMultipart.filter(r => r.enabled && r.type === 'file' && r.file);
+    if (files.length === 0) { container.innerHTML = ''; return; }
+
+    container.innerHTML = '<div style="font-size:10px; text-transform:uppercase; letter-spacing:0.06em; color:var(--text-muted); margin-bottom:8px; font-weight:600;">Attached Files Preview</div>';
+    files.forEach(row => {
+      container.appendChild(buildFilePreviewCard(row.file, row.key));
+    });
+  }
+
+  function buildFilePreviewCard(file, fieldName = '') {
+    const card = document.createElement('div');
+    card.className = 'file-preview-card';
+
+    const thumb = document.createElement('div');
+    thumb.className = 'file-preview-thumb';
+
+    if (file.type.startsWith('image/')) {
+      const img = document.createElement('img');
+      const reader = new FileReader();
+      reader.onload = e => { img.src = e.target.result; };
+      reader.readAsDataURL(file);
+      thumb.appendChild(img);
+    } else if (file.type.startsWith('video/')) {
+      thumb.innerHTML = '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>';
+    } else if (file.type.startsWith('audio/')) {
+      thumb.innerHTML = '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+    } else if (file.type === 'application/pdf') {
+      thumb.innerHTML = '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+    } else {
+      thumb.innerHTML = '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>';
+    }
+
+    const info = document.createElement('div');
+    info.className = 'file-preview-info';
+    info.innerHTML = `
+      <div class="file-preview-name">${escapeHTML(file.name)}${fieldName ? ` <span style="color:var(--text-muted); font-weight:400;">— field: ${escapeHTML(fieldName)}</span>` : ''}</div>
+      <div class="file-preview-meta">
+        <span>📐 ${formatBytes(file.size)}</span>
+        <span>📄 ${file.type || 'unknown'}</span>
+        <span>🕐 ${new Date(file.lastModified).toLocaleString()}</span>
+      </div>
+    `;
+
+    card.appendChild(thumb);
+    card.appendChild(info);
+    return card;
+  }
+
+  // ============ BINARY BODY ============
+  function setupBinaryBody() {
+    const drop = $('#binaryDrop');
+    const input = $('#binaryFileInput');
+
+    drop.addEventListener('click', () => input.click());
+
+    input.addEventListener('change', (e) => {
+      if (e.target.files[0]) {
+        state.bodyBinaryFile = e.target.files[0];
+        renderBinaryPreview();
+      }
+    });
+
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('dragover'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('dragover'));
+    drop.addEventListener('drop', e => {
+      e.preventDefault();
+      drop.classList.remove('dragover');
+      if (e.dataTransfer.files[0]) {
+        state.bodyBinaryFile = e.dataTransfer.files[0];
+        renderBinaryPreview();
+      }
+    });
+  }
+
+  function renderBinaryPreview() {
+    const c = $('#binaryPreview');
+    c.innerHTML = '';
+    if (!state.bodyBinaryFile) return;
+    const card = buildFilePreviewCard(state.bodyBinaryFile);
+    const actions = document.createElement('div');
+    actions.className = 'file-preview-actions';
+    const removeBtn = document.createElement('button');
+    removeBtn.className = 'ghost-btn danger';
+    removeBtn.textContent = 'Remove';
+    removeBtn.onclick = () => { state.bodyBinaryFile = null; renderBinaryPreview(); updateBadges(); };
+    actions.appendChild(removeBtn);
+    card.appendChild(actions);
+    c.appendChild(card);
+    updateBadges();
+  }
+
+  // ============ BADGES ============
+  function updateBadges() {
+    $('#paramsBadge').textContent = state.params.filter(p => p.enabled && p.key).length;
+    $('#headersBadge').textContent = state.headers.filter(h => h.enabled && h.key).length;
+    const hasBody = state.bodyType !== 'none' && (
+      ((state.bodyType === 'json' || state.bodyType === 'text' || state.bodyType === 'xml') && state.bodyText) ||
+      (state.bodyType === 'form' && state.bodyForm.some(f => f.enabled && f.key)) ||
+      (state.bodyType === 'multipart' && state.bodyMultipart.some(f => f.enabled && f.key)) ||
+      (state.bodyType === 'binary' && state.bodyBinaryFile)
+    );
+    $('#bodyBadge').style.display = hasBody ? 'inline-block' : 'none';
+  }
+
+  // ============ TABS ============
+  function setupTabs() {
+    document.querySelectorAll('.panel-tabs').forEach(tabBar => {
+      tabBar.querySelectorAll('.tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          const pane = tab.dataset.pane;
+          tabBar.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+          tab.classList.add('active');
+          const panel = tabBar.closest('.panel');
+          panel.querySelectorAll('.panel-pane').forEach(p => {
+            p.classList.remove('active');
+            if (p.id === 'pane-body') p.style.display = 'none';
+          });
+          const target = panel.querySelector('#pane-' + pane);
+          if (target) {
+            target.classList.add('active');
+            if (target.id === 'pane-body') target.style.display = 'flex';
+          }
+        });
+      });
+    });
+  }
+
+  // ============ AUTH ============
+  function renderAuthFields() {
+    const fields = $('#authFields');
+    const type = state.auth.type;
+    if (type === 'none') {
+      fields.innerHTML = '<div style="color:var(--text-muted); font-family:var(--mono); font-size:12px;">No authorization will be added.</div>';
+      return;
+    }
+    if (type === 'bearer') {
+      fields.innerHTML = `<div class="field-group"><label class="field-label">Token</label><input class="field-input" id="authToken" placeholder="bearer-token-or-{{token}}" value="${escapeAttr(state.auth.token)}"></div>`;
+      $('#authToken').addEventListener('input', e => state.auth.token = e.target.value);
+    } else if (type === 'basic') {
+      fields.innerHTML = `
+        <div class="field-group"><label class="field-label">Username</label><input class="field-input" id="authUser" value="${escapeAttr(state.auth.username)}"></div>
+        <div class="field-group"><label class="field-label">Password</label><input class="field-input" id="authPass" type="password" value="${escapeAttr(state.auth.password)}"></div>`;
+      $('#authUser').addEventListener('input', e => state.auth.username = e.target.value);
+      $('#authPass').addEventListener('input', e => state.auth.password = e.target.value);
+    } else if (type === 'apikey') {
+      fields.innerHTML = `
+        <div class="field-group"><label class="field-label">Key Name</label><input class="field-input" id="apiKeyName" value="${escapeAttr(state.auth.apiKeyName)}"></div>
+        <div class="field-group"><label class="field-label">Value</label><input class="field-input" id="apiKey" value="${escapeAttr(state.auth.apiKey)}"></div>
+        <div class="field-group"><label class="field-label">Add to</label>
+          <select class="field-input" id="apiKeyIn">
+            <option value="header" ${state.auth.apiKeyIn === 'header' ? 'selected' : ''}>Header</option>
+            <option value="query" ${state.auth.apiKeyIn === 'query' ? 'selected' : ''}>Query Params</option>
+          </select>
+        </div>`;
+      $('#apiKeyName').addEventListener('input', e => state.auth.apiKeyName = e.target.value);
+      $('#apiKey').addEventListener('input', e => state.auth.apiKey = e.target.value);
+      $('#apiKeyIn').addEventListener('change', e => state.auth.apiKeyIn = e.target.value);
+    }
+  }
+
+  // ============ BODY ============
+  function setBodyType(type) {
+    state.bodyType = type;
+    document.querySelectorAll('.body-type').forEach(b => b.classList.toggle('active', b.dataset.body === type));
+    $('#bodyNone').style.display = type === 'none' ? 'block' : 'none';
+    $('#bodyEditor').style.display = ['json', 'text', 'xml'].includes(type) ? 'flex' : 'none';
+    $('#bodyForm').style.display = type === 'form' ? 'block' : 'none';
+    $('#bodyMultipart').style.display = type === 'multipart' ? 'block' : 'none';
+    $('#bodyBinary').style.display = type === 'binary' ? 'block' : 'none';
+
+    if (type === 'json') {
+      $('#bodyTextarea').placeholder = '{\n  "key": "value"\n}';
+      $('#bodyEditorInfo').textContent = 'JSON body · auto Content-Type: application/json';
+    } else if (type === 'xml') {
+      $('#bodyTextarea').placeholder = '<?xml version="1.0"?>\n<root>\n  <item>value</item>\n</root>';
+      $('#bodyEditorInfo').textContent = 'XML body · auto Content-Type: application/xml';
+    } else if (type === 'text') {
+      $('#bodyTextarea').placeholder = 'Raw text payload...';
+      $('#bodyEditorInfo').textContent = 'Plain text · Content-Type: text/plain';
+    }
+
+    if (type === 'multipart') { renderMultipart(); renderMultipartPreviews(); }
+    updateBadges();
+  }
+
+  function beautifyJSON() {
+    try {
+      const obj = JSON.parse($('#bodyTextarea').value);
+      $('#bodyTextarea').value = JSON.stringify(obj, null, 2);
+      state.bodyText = $('#bodyTextarea').value;
+      showToast('JSON formatted', 'success');
+    } catch (e) { showToast('Invalid JSON', 'error'); }
+  }
+
+  function minifyJSON() {
+    try {
+      const obj = JSON.parse($('#bodyTextarea').value);
+      $('#bodyTextarea').value = JSON.stringify(obj);
+      state.bodyText = $('#bodyTextarea').value;
+      showToast('JSON minified', 'success');
+    } catch (e) { showToast('Invalid JSON', 'error'); }
+  }
+
+  // ============ BUILDING THE REQUEST ============
+  function buildFinalURL() {
+    let url = substituteVars(state.url.trim());
+    if (!url) return '';
+    const enabledParams = state.params.filter(p => p.enabled && p.key).map(p => ({
+      key: substituteVars(p.key), value: substituteVars(p.value)
+    }));
+    const queryAuth = state.auth.type === 'apikey' && state.auth.apiKeyIn === 'query' && state.auth.apiKey
+      ? [{ key: substituteVars(state.auth.apiKeyName), value: substituteVars(state.auth.apiKey) }] : [];
+    const all = [...enabledParams, ...queryAuth];
+    if (all.length === 0) return url;
+    const qs = all.map(p => `${encodeURIComponent(p.key)}=${encodeURIComponent(p.value)}`).join('&');
+    return url + (url.includes('?') ? '&' : '?') + qs;
+  }
+
+  function buildHeaders() {
+    const headers = {};
+    state.headers.filter(h => h.enabled && h.key).forEach(h => {
+      headers[substituteVars(h.key)] = substituteVars(h.value);
+    });
+    if (state.auth.type === 'bearer' && state.auth.token) headers['Authorization'] = 'Bearer ' + substituteVars(state.auth.token);
+    else if (state.auth.type === 'basic' && state.auth.username) headers['Authorization'] = 'Basic ' + btoa(substituteVars(state.auth.username) + ':' + substituteVars(state.auth.password));
+    else if (state.auth.type === 'apikey' && state.auth.apiKeyIn === 'header' && state.auth.apiKey) headers[substituteVars(state.auth.apiKeyName)] = substituteVars(state.auth.apiKey);
+
+    const findCT = () => Object.keys(headers).find(k => k.toLowerCase() === 'content-type');
+
+    if (state.bodyType === 'json' && !findCT()) headers['Content-Type'] = 'application/json';
+    else if (state.bodyType === 'xml' && !findCT()) headers['Content-Type'] = 'application/xml';
+    else if (state.bodyType === 'text' && !findCT()) headers['Content-Type'] = 'text/plain';
+    else if (state.bodyType === 'form' && !findCT()) headers['Content-Type'] = 'application/x-www-form-urlencoded';
+    else if (state.bodyType === 'binary' && state.bodyBinaryFile && !findCT()) headers['Content-Type'] = state.bodyBinaryFile.type || 'application/octet-stream';
+    // NOTE: multipart Content-Type is set automatically by fetch when body is FormData (with boundary)
+    if (state.bodyType === 'multipart') {
+      // Remove any manual content-type so browser sets boundary
+      const ct = findCT();
+      if (ct) delete headers[ct];
+    }
+    return headers;
+  }
+
+  function buildBody() {
+    if (['GET', 'HEAD'].includes(state.method)) return undefined;
+    if (state.bodyType === 'none') return undefined;
+    if (['json', 'text', 'xml'].includes(state.bodyType)) return substituteVars(state.bodyText) || undefined;
+    if (state.bodyType === 'form') {
+      const p = new URLSearchParams();
+      state.bodyForm.filter(f => f.enabled && f.key).forEach(f => p.append(substituteVars(f.key), substituteVars(f.value)));
+      return p.toString();
+    }
+    if (state.bodyType === 'multipart') {
+      const fd = new FormData();
+      state.bodyMultipart.filter(f => f.enabled && f.key).forEach(f => {
+        if (f.type === 'file' && f.file) fd.append(substituteVars(f.key), f.file, f.file.name);
+        else if (f.type === 'text') fd.append(substituteVars(f.key), substituteVars(f.value));
+      });
+      return fd;
+    }
+    if (state.bodyType === 'binary' && state.bodyBinaryFile) return state.bodyBinaryFile;
+    return undefined;
+  }
+
+  // ============ SEND ============
+  async function sendRequest() {
+    const url = buildFinalURL();
+    if (!url) { showToast('Enter a URL first', 'error'); return; }
+    const headers = buildHeaders();
+    const body = buildBody();
+
+    const lb = $('#loadingBar');
+    lb.style.opacity = '1'; lb.style.width = '0%';
+    requestAnimationFrame(() => { lb.style.width = '80%'; });
+    $('#sendBtn').disabled = true;
+    $('#connStatus').textContent = 'sending...';
+
+    const start = performance.now();
+    let response, errMsg = null, responseBlob = null, size = 0, contentType = '';
+
+    try {
+      const opts = { method: state.method, headers, mode: 'cors' };
+      if (body !== undefined) opts.body = body;
+      response = await fetch(url, opts);
+      contentType = response.headers.get('content-type') || '';
+      responseBlob = await response.blob();
+      size = responseBlob.size;
+    } catch (err) {
+      errMsg = err.message || 'Network error';
+    }
+
+    const elapsed = Math.round(performance.now() - start);
+    lb.style.width = '100%';
+    setTimeout(() => { lb.style.opacity = '0'; lb.style.width = '0'; }, 300);
+    $('#sendBtn').disabled = false;
+    $('#connStatus').textContent = 'ready';
+
+    if (errMsg) {
+      renderError(errMsg, elapsed);
+      saveToHistory({ method: state.method, url, status: 0, time: elapsed });
+      return;
+    }
+
+    state.lastResponseBlob = responseBlob;
+    state.lastResponseContentType = contentType;
+    state.lastResponseFilename = guessFilename(response, url, contentType);
+
+    await renderResponse(response, responseBlob, elapsed, size, contentType);
+    saveToHistory({ method: state.method, url, status: response.status, time: elapsed });
+    state.reqCount++;
+    $('#reqCount').textContent = state.reqCount;
+  }
+
+  function guessFilename(response, url, contentType) {
+    const cd = response.headers.get('content-disposition') || '';
+    const m = cd.match(/filename\*?=(?:UTF-8'')?["']?([^"';\n]+)["']?/i);
+    if (m) return decodeURIComponent(m[1]);
+    try {
+      const u = new URL(url);
+      const parts = u.pathname.split('/').filter(Boolean);
+      const last = parts[parts.length - 1];
+      if (last && last.includes('.')) return last;
+    } catch {}
+    const ext = (contentType.split(';')[0].split('/')[1] || 'bin').replace(/[^a-z0-9]/gi, '');
+    return 'response.' + ext;
+  }
+
+  function renderError(msg, time) {
+    $('#responseMeta').style.display = 'flex';
+    $('#metaStatus').textContent = 'ERROR'; $('#metaStatus').className = 'status-pill status-err';
+    $('#metaTime').textContent = time + ' ms'; $('#metaSize').textContent = '—'; $('#metaType').textContent = '—';
+    $('#responsePanel').innerHTML = `
+      <div style="color:var(--red); font-family:var(--mono); font-size:12px;">
+        <div style="font-weight:700; margin-bottom:8px;">⚠ Request failed</div>
+        <div style="color:var(--text-dim); white-space:pre-wrap;">${escapeHTML(msg)}</div>
+        <div style="color:var(--text-muted); margin-top:16px; font-size:11px; line-height:1.6;">
+Common causes:<br>&nbsp;&nbsp;• CORS policy (target server must allow your origin)<br>&nbsp;&nbsp;• Unreachable host or invalid URL<br>&nbsp;&nbsp;• Mixed content (https → http)<br>&nbsp;&nbsp;• Browser offline
+        </div>
+      </div>`;
+  }
+
+  async function renderResponse(response, blob, time, size, contentType) {
+    $('#responseMeta').style.display = 'flex';
+    const status = response.status;
+    const statusClass = status >= 200 && status < 300 ? 'status-2xx' :
+                        status >= 300 && status < 400 ? 'status-3xx' :
+                        status >= 400 && status < 500 ? 'status-4xx' : 'status-5xx';
+    $('#metaStatus').textContent = status + ' ' + response.statusText;
+    $('#metaStatus').className = 'status-pill ' + statusClass;
+    $('#metaTime').textContent = time + ' ms';
+    $('#metaSize').textContent = formatBytes(size);
+    $('#metaType').textContent = (contentType.split(';')[0] || 'unknown');
+
+    // Parse text version once for text/JSON
+    const isImage = contentType.startsWith('image/');
+    const isPDF = contentType.includes('pdf');
+    const isVideo = contentType.startsWith('video/');
+    const isAudio = contentType.startsWith('audio/');
+    const isHTML = contentType.includes('text/html');
+    const isText = contentType.startsWith('text/') || contentType.includes('json') || contentType.includes('xml') || contentType.includes('javascript');
+
+    let textBody = '';
+    if (isText || size < 5 * 1024 * 1024) {
+      try { textBody = await blob.text(); } catch {}
+    }
+    state.lastResponseText = textBody;
+
+    // Headers
+    let hCount = 0;
+    const headersList = [];
+    response.headers.forEach((v, n) => { hCount++; headersList.push([n, v]); });
+    $('#resHeadersBadge').textContent = hCount;
+
+    // Cookies (from Set-Cookie header — browsers usually hide this, but try)
+    const cookies = [];
+    response.headers.forEach((v, n) => { if (n.toLowerCase() === 'set-cookie') cookies.push(v); });
+    $('#resCookiesBadge').textContent = cookies.length;
+
+    // Setup tab routing
+    function showTab(name) {
+      const panel = $('#responsePanel');
+      if (name === 'resBody') {
+        renderBodyTab(panel, blob, textBody, contentType, { isImage, isPDF, isVideo, isAudio, isHTML, isText });
+      } else if (name === 'resHeaders') {
+        renderHeadersTab(panel, headersList);
+      } else if (name === 'resCookies') {
+        renderCookiesTab(panel, cookies, headersList);
+      }
+    }
+
+    document.querySelectorAll('#responseTabs .tab').forEach(tab => {
+      tab.onclick = () => {
+        document.querySelectorAll('#responseTabs .tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        showTab(tab.dataset.pane);
+      };
+    });
+
+    const activeTab = document.querySelector('#responseTabs .tab.active').dataset.pane;
+    showTab(activeTab);
+  }
+
+  function renderBodyTab(panel, blob, textBody, contentType, flags) {
+    const { isImage, isPDF, isVideo, isAudio, isHTML, isText } = flags;
+    const url = URL.createObjectURL(blob);
+
+    if (isImage) {
+      panel.innerHTML = `
+        <div class="preview-toolbar">
+          <span class="preview-info">${escapeHTML(contentType)} · ${formatBytes(blob.size)}</span>
+          <button class="ghost-btn" onclick="window.open('${url}','_blank')">Open in new tab</button>
+        </div>
+        <div class="response-preview-image"><img src="${url}" alt="response image"></div>`;
+      return;
+    }
+    if (isPDF) {
+      panel.innerHTML = `
+        <div class="preview-toolbar">
+          <span class="preview-info">PDF · ${formatBytes(blob.size)}</span>
+          <button class="ghost-btn" onclick="window.open('${url}','_blank')">Open in new tab</button>
+        </div>
+        <iframe class="response-preview-pdf" src="${url}"></iframe>`;
+      return;
+    }
+    if (isVideo) {
+      panel.innerHTML = `
+        <div class="preview-toolbar"><span class="preview-info">${escapeHTML(contentType)} · ${formatBytes(blob.size)}</span></div>
+        <video class="response-preview-video" controls src="${url}"></video>`;
+      return;
+    }
+    if (isAudio) {
+      panel.innerHTML = `
+        <div class="preview-toolbar"><span class="preview-info">${escapeHTML(contentType)} · ${formatBytes(blob.size)}</span></div>
+        <audio class="response-preview-audio" controls src="${url}" style="width:100%"></audio>`;
+      return;
+    }
+
+    if (!textBody) {
+      panel.innerHTML = `<div style="color:var(--text-muted); font-family:var(--mono); font-size:12px; padding:12px;">(binary content · ${formatBytes(blob.size)})<br><br>Use Download to save the file.</div>`;
+      return;
+    }
+
+    // Try JSON
+    let formatted = textBody;
+    let isJSON = false;
+    if (contentType.includes('json') || textBody.trim().startsWith('{') || textBody.trim().startsWith('[')) {
+      try { formatted = JSON.stringify(JSON.parse(textBody), null, 2); isJSON = true; } catch {}
+    }
+
+    if (isJSON) {
+      panel.innerHTML = '<pre class="response-body">' + syntaxHighlight(formatted) + '</pre>';
+    } else if (isHTML) {
+      // Preview toggle for HTML
+      panel.innerHTML = `
+        <div class="preview-toolbar">
+          <span class="preview-info">HTML · ${formatBytes(blob.size)}</span>
+          <button class="ghost-btn" id="htmlToggleRaw">Raw</button>
+          <button class="ghost-btn" id="htmlTogglePreview">Preview</button>
+        </div>
+        <div id="htmlContent"><pre class="response-body">${escapeHTML(textBody)}</pre></div>`;
+      $('#htmlToggleRaw').onclick = () => {
+        $('#htmlContent').innerHTML = `<pre class="response-body">${escapeHTML(textBody)}</pre>`;
+      };
+      $('#htmlTogglePreview').onclick = () => {
+        const u = URL.createObjectURL(new Blob([textBody], { type: 'text/html' }));
+        $('#htmlContent').innerHTML = `<iframe src="${u}" style="width:100%; height:600px; border:1px solid var(--border); border-radius:6px; background:white;"></iframe>`;
+      };
+    } else {
+      panel.innerHTML = '<pre class="response-body">' + escapeHTML(formatted) + '</pre>';
+    }
+  }
+
+  function renderHeadersTab(panel, headers) {
+    let html = '<div class="kv-row header-row"><div></div><div class="kv-cell">NAME</div><div class="kv-cell">VALUE</div><div></div></div>';
+    headers.forEach(([n, v]) => {
+      html += `<div class="kv-row"><div></div><div class="kv-cell" style="padding:8px; color:var(--blue);">${escapeHTML(n)}</div><div class="kv-cell" style="padding:8px; color:var(--text); word-break:break-all;">${escapeHTML(v)}</div><div></div></div>`;
+    });
+    panel.innerHTML = html;
+  }
+
+  function renderCookiesTab(panel, cookies, headers) {
+    if (cookies.length === 0) {
+      panel.innerHTML = `<div style="color:var(--text-muted); font-family:var(--mono); font-size:12px; padding:12px; line-height:1.7;">
+        No Set-Cookie headers in response.<br><br>
+        <span style="color:var(--yellow);">Note:</span> Browsers strip Set-Cookie from cross-origin fetches by default for security. Cookies are still set on the response automatically if CORS allows; you just can't read them here.
+      </div>`;
+      return;
+    }
+    let html = '<div class="kv-row header-row"><div></div><div class="kv-cell">COOKIE</div><div></div><div></div></div>';
+    cookies.forEach(c => {
+      html += `<div class="kv-row"><div></div><div class="kv-cell" style="padding:8px; color:var(--text); word-break:break-all;">${escapeHTML(c)}</div><div></div><div></div></div>`;
+    });
+    panel.innerHTML = html;
+  }
+
+  function syntaxHighlight(json) {
+    json = escapeHTML(json);
+    return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, function (match) {
+      let cls = 'json-number';
+      if (/^"/.test(match)) { if (/:$/.test(match)) cls = 'json-key'; else cls = 'json-string'; }
+      else if (/true|false/.test(match)) cls = 'json-boolean';
+      else if (/null/.test(match)) cls = 'json-null';
+      return '<span class="' + cls + '">' + match + '</span>';
+    });
+  }
+
+  function copyResponse() {
+    if (!state.lastResponseText) { showToast('Nothing to copy', 'error'); return; }
+    navigator.clipboard.writeText(state.lastResponseText)
+      .then(() => showToast('Response copied', 'success'))
+      .catch(() => showToast('Copy failed', 'error'));
+  }
+
+  function downloadResponse() {
+    if (!state.lastResponseBlob) { showToast('No response yet', 'error'); return; }
+    const url = URL.createObjectURL(state.lastResponseBlob);
+    const a = document.createElement('a');
+    a.href = url; a.download = state.lastResponseFilename;
+    a.click(); URL.revokeObjectURL(url);
+    showToast('Downloaded ' + state.lastResponseFilename, 'success');
+  }
+
+  // ============ HISTORY & COLLECTIONS ============
+  let sidebarMode = 'history';
+
+  function saveToHistory(entry) {
+    const snapshot = makeSnapshot();
+    const item = {
+      id: Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+      ...entry,
+      timestamp: new Date().toISOString(),
+      snapshot
+    };
+    state.history.unshift(item);
+    if (state.history.length > 100) state.history = state.history.slice(0, 100);
+    renderSidebar();
+  }
+
+  function makeSnapshot() {
+    return {
+      method: state.method,
+      url: state.url,
+      params: JSON.parse(JSON.stringify(state.params)),
+      headers: JSON.parse(JSON.stringify(state.headers)),
+      auth: JSON.parse(JSON.stringify(state.auth)),
+      bodyType: state.bodyType === 'multipart' || state.bodyType === 'binary' ? 'none' : state.bodyType, // Files can't be serialized
+      bodyText: state.bodyText,
+      bodyForm: JSON.parse(JSON.stringify(state.bodyForm))
+    };
+  }
+
+  function renderSidebar() {
+    const list = $('#sidebarList');
+    const filter = $('#searchSidebar').value.toLowerCase();
+    const items = sidebarMode === 'history' ? state.history : state.collections;
+    const filtered = items.filter(h =>
+      h.url.toLowerCase().includes(filter) ||
+      h.method.toLowerCase().includes(filter) ||
+      (h.name && h.name.toLowerCase().includes(filter))
+    );
+    if (filtered.length === 0) {
+      list.innerHTML = `<div class="empty-state">${items.length === 0 ? (sidebarMode === 'history' ? 'no requests yet<br><br>history populates as you send' : 'no saved requests<br><br>save one with the bookmark icon ↑') : 'no matches'}</div>`;
+      return;
+    }
+    list.innerHTML = `<div class="history-section-title">${sidebarMode === 'history' ? 'recent' : 'saved'}</div>`;
+    filtered.forEach(item => {
+      const div = document.createElement('div');
+      div.className = 'history-item';
+      const label = item.name ? `<span class="history-name">${escapeHTML(item.name)}</span> <span style="color:var(--text-muted); font-size:10px;">${escapeHTML(stripProtocol(item.url))}</span>` : escapeHTML(stripProtocol(item.url));
+      div.innerHTML = `
+        <div class="history-method method-${item.method}">${item.method}</div>
+        <div class="history-url">${label}</div>
+        <button class="history-delete" title="Delete"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>`;
+      div.addEventListener('click', e => {
+        if (e.target.closest('.history-delete')) return;
+        loadFromSnapshot(item);
+      });
+      div.querySelector('.history-delete').addEventListener('click', e => {
+        e.stopPropagation();
+        if (sidebarMode === 'history') state.history = state.history.filter(h => h.id !== item.id);
+        else state.collections = state.collections.filter(h => h.id !== item.id);
+        renderSidebar();
+      });
+      list.appendChild(div);
+    });
+  }
+
+  function stripProtocol(url) { return url.replace(/^https?:\/\//, ''); }
+
+  function loadFromSnapshot(item) {
+    const s = item.snapshot;
+    state.method = s.method;
+    state.url = s.url;
+    state.params = s.params.length ? s.params : [{ enabled: true, key: '', value: '' }];
+    state.headers = s.headers.length ? s.headers : [{ enabled: true, key: '', value: '' }];
+    state.auth = s.auth;
+    state.bodyType = s.bodyType;
+    state.bodyText = s.bodyText;
+    state.bodyForm = s.bodyForm.length ? s.bodyForm : [{ enabled: true, key: '', value: '' }];
+    state.bodyMultipart = [{ enabled: true, key: '', value: '', type: 'text', file: null }];
+    state.bodyBinaryFile = null;
+
+    $('#methodSelect').value = state.method;
+    $('#urlInput').value = state.url;
+    renderKVList('params'); renderKVList('headers'); renderKVList('form');
+    renderMultipart(); renderMultipartPreviews();
+    $('#authType').value = state.auth.type;
+    renderAuthFields();
+    setBodyType(state.bodyType);
+    $('#bodyTextarea').value = state.bodyText;
+    renderBinaryPreview();
+    updateBadges();
+    showToast('Request loaded');
+  }
+
+  function newRequest() {
+    state.method = 'GET';
+    state.url = '';
+    state.params = [{ enabled: true, key: '', value: '' }];
+    state.headers = [{ enabled: true, key: 'Accept', value: '*/*' }];
+    state.auth = { type: 'none', token: '', username: '', password: '', apiKey: '', apiKeyName: 'X-API-Key', apiKeyIn: 'header' };
+    state.bodyType = 'none'; state.bodyText = '';
+    state.bodyForm = [{ enabled: true, key: '', value: '' }];
+    state.bodyMultipart = [{ enabled: true, key: '', value: '', type: 'text', file: null }];
+    state.bodyBinaryFile = null;
+
+    $('#methodSelect').value = 'GET';
+    $('#urlInput').value = '';
+    renderKVList('params'); renderKVList('headers'); renderKVList('form'); renderMultipart(); renderMultipartPreviews();
+    $('#authType').value = 'none'; renderAuthFields();
+    setBodyType('none');
+    $('#bodyTextarea').value = '';
+    renderBinaryPreview();
+    updateBadges();
+
+    $('#responseMeta').style.display = 'none';
+    $('#responsePanel').innerHTML = `
+      <div class="response-placeholder">
+        <div class="pulse"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>
+        <div class="response-placeholder-title">awaiting response</div>
+        <div class="response-placeholder-hint">enter a URL and hit SEND (Ctrl+Enter)</div>
+      </div>`;
+  }
+
+  // ============ SAVE / COLLECTIONS ============
+  function openSaveModal() {
+    $('#saveName').value = '';
+    $('#saveModal').classList.add('show');
+    setTimeout(() => $('#saveName').focus(), 50);
+  }
+  function confirmSave() {
+    const name = $('#saveName').value.trim();
+    if (!name) { showToast('Enter a name', 'error'); return; }
+    state.collections.unshift({
+      id: Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+      name, method: state.method, url: state.url,
+      timestamp: new Date().toISOString(),
+      snapshot: makeSnapshot()
+    });
+    closeModal('saveModal');
+    showToast('Saved to collection', 'success');
+    sidebarMode = 'collections';
+    document.querySelectorAll('.sidebar-tab').forEach(t => t.classList.toggle('active', t.dataset.stab === 'collections'));
+    renderSidebar();
+  }
+
+  // ============ ENVIRONMENTS ============
+  function openEnvModal() {
+    renderEnvModal();
+    $('#envModal').classList.add('show');
+  }
+  function renderEnvModal() {
+    const body = $('#envModalBody');
+    if (state.environments.length === 0) {
+      body.innerHTML = '<div style="text-align:center; color:var(--text-muted); padding:24px; font-family:var(--mono); font-size:12px;">No environments yet.<br><br>Create one to use {{variables}} in URLs, headers, body, and auth.</div>';
+      return;
+    }
+    body.innerHTML = '';
+    state.environments.forEach((env, eIdx) => {
+      const section = document.createElement('div');
+      section.className = 'env-section';
+      section.innerHTML = `
+        <div class="env-section-title" style="display:flex; align-items:center; gap:8px;">
+          <input class="field-input" style="flex:1; max-width:240px;" value="${escapeAttr(env.name)}" data-env-name="${eIdx}">
+          <button class="ghost-btn danger" data-env-del="${eIdx}">Delete</button>
+        </div>
+        <div class="env-row" style="margin-bottom:4px; color:var(--text-muted); font-size:10px; text-transform:uppercase;">
+          <div>Variable</div><div>Value</div><div></div>
+        </div>
+        <div id="envVars_${eIdx}"></div>
+        <button class="ghost-btn" data-env-add="${eIdx}" style="margin-top:6px;">+ Add variable</button>
+      `;
+      body.appendChild(section);
+
+      const varsContainer = section.querySelector('#envVars_' + eIdx);
+      env.vars.forEach((v, vIdx) => {
+        const row = document.createElement('div');
+        row.className = 'env-row';
+        row.innerHTML = `
+          <input value="${escapeAttr(v.key)}" placeholder="key" data-env-var-key="${eIdx}-${vIdx}">
+          <input value="${escapeAttr(v.value)}" placeholder="value" data-env-var-val="${eIdx}-${vIdx}">
+          <button class="kv-delete" data-env-var-del="${eIdx}-${vIdx}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        `;
+        varsContainer.appendChild(row);
+      });
+    });
+
+    body.querySelectorAll('[data-env-name]').forEach(inp => inp.addEventListener('input', e => {
+      state.environments[+e.target.dataset.envName].name = e.target.value;
+      renderEnvSelector();
+    }));
+    body.querySelectorAll('[data-env-del]').forEach(btn => btn.addEventListener('click', e => {
+      const i = +btn.dataset.envDel;
+      if (confirm('Delete environment "' + state.environments[i].name + '"?')) {
+        state.environments.splice(i, 1);
+        if (state.activeEnv === state.environments[i]?.id) state.activeEnv = '';
+        renderEnvModal();
+        renderEnvSelector();
+      }
+    }));
+    body.querySelectorAll('[data-env-add]').forEach(btn => btn.addEventListener('click', e => {
+      state.environments[+btn.dataset.envAdd].vars.push({ key: '', value: '' });
+      renderEnvModal();
+    }));
+    body.querySelectorAll('[data-env-var-key], [data-env-var-val]').forEach(inp => {
+      inp.addEventListener('input', e => {
+        const isKey = e.target.hasAttribute('data-env-var-key');
+        const [eIdx, vIdx] = (isKey ? e.target.dataset.envVarKey : e.target.dataset.envVarVal).split('-').map(Number);
+        state.environments[eIdx].vars[vIdx][isKey ? 'key' : 'value'] = e.target.value;
+      });
+    });
+    body.querySelectorAll('[data-env-var-del]').forEach(btn => btn.addEventListener('click', e => {
+      const [eIdx, vIdx] = btn.dataset.envVarDel.split('-').map(Number);
+      state.environments[eIdx].vars.splice(vIdx, 1);
+      renderEnvModal();
+    }));
+  }
+  function createEnvironment() {
+    state.environments.push({
+      id: Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+      name: 'Environment ' + (state.environments.length + 1),
+      vars: [{ key: 'baseUrl', value: 'https://api.example.com' }]
+    });
+    renderEnvModal();
+    renderEnvSelector();
+  }
+  function renderEnvSelector() {
+    const sel = $('#envSelector');
+    sel.innerHTML = '<option value="">No environment</option>';
+    state.environments.forEach(env => {
+      const opt = document.createElement('option');
+      opt.value = env.id; opt.textContent = env.name;
+      if (env.id === state.activeEnv) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    const active = state.environments.find(e => e.id === state.activeEnv);
+    $('#envLabel').textContent = active ? active.name : 'none';
+  }
+
+  // ============ cURL IMPORT / EXPORT ============
+  let curlMode = 'import';
+  function openCurlImport() {
+    curlMode = 'import';
+    $('#curlModalTitle').textContent = 'Import from cURL';
+    $('#curlActionBtn').textContent = 'Import';
+    $('#curlTextarea').value = '';
+    $('#curlTextarea').placeholder = "Paste your cURL command, e.g.:\n\ncurl -X POST https://api.example.com/users \\\n  -H 'Authorization: Bearer xxx' \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"name\":\"test\"}'";
+    $('#curlHint').textContent = 'Supports -X, -H, -d/--data, -u/--user, --data-urlencode, -F/--form (text fields only), -G';
+    $('#curlModal').classList.add('show');
+  }
+  function openCurlExport() {
+    curlMode = 'export';
+    $('#curlModalTitle').textContent = 'Export as cURL';
+    $('#curlActionBtn').textContent = 'Copy';
+    $('#curlTextarea').value = buildCurlCommand();
+    $('#curlHint').textContent = 'Click Copy to copy to clipboard. File bodies (multipart/binary) are shown as @filename placeholders.';
+    $('#curlModal').classList.add('show');
+  }
+  function curlAction() {
+    if (curlMode === 'import') {
+      try {
+        parseCurl($('#curlTextarea').value);
+        closeModal('curlModal');
+        showToast('cURL imported', 'success');
+      } catch (err) {
+        showToast('Parse error: ' + err.message, 'error');
+      }
+    } else {
+      navigator.clipboard.writeText($('#curlTextarea').value)
+        .then(() => { showToast('cURL copied', 'success'); closeModal('curlModal'); })
+        .catch(() => showToast('Copy failed', 'error'));
+    }
+  }
+
+  function parseCurl(input) {
+    let s = input.trim().replace(/\\\n/g, ' ').replace(/\\\r\n/g, ' ');
+    if (!s.toLowerCase().startsWith('curl')) throw new Error("must start with 'curl'");
+    s = s.slice(4).trim();
+
+    // Tokenize respecting quotes
+    const tokens = [];
+    let cur = '', q = null;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (q) {
+        if (ch === q) { q = null; }
+        else if (ch === '\\' && q === '"') { cur += s[++i]; }
+        else cur += ch;
+      } else if (ch === '"' || ch === "'") { q = ch; }
+      else if (/\s/.test(ch)) { if (cur) { tokens.push(cur); cur = ''; } }
+      else cur += ch;
+    }
+    if (cur) tokens.push(cur);
+
+    // Reset
+    state.method = 'GET'; state.url = '';
+    state.params = []; state.headers = [];
+    state.auth = { type: 'none', token: '', username: '', password: '', apiKey: '', apiKeyName: 'X-API-Key', apiKeyIn: 'header' };
+    state.bodyType = 'none'; state.bodyText = '';
+    state.bodyForm = []; state.bodyMultipart = [];
+
+    let dataParts = [];
+    let formParts = [];
+    let urlEncoded = false;
+    let urlSet = false;
+
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+      const next = () => tokens[++i];
+      if (t === '-X' || t === '--request') state.method = next().toUpperCase();
+      else if (t === '-H' || t === '--header') {
+        const h = next();
+        const idx = h.indexOf(':');
+        if (idx > 0) state.headers.push({ enabled: true, key: h.slice(0, idx).trim(), value: h.slice(idx + 1).trim() });
+      }
+      else if (t === '-d' || t === '--data' || t === '--data-raw' || t === '--data-binary') {
+        dataParts.push(next());
+        if (state.method === 'GET') state.method = 'POST';
+      }
+      else if (t === '--data-urlencode') { dataParts.push(next()); urlEncoded = true; if (state.method === 'GET') state.method = 'POST'; }
+      else if (t === '-G' || t === '--get') state.method = 'GET';
+      else if (t === '-u' || t === '--user') {
+        const cred = next();
+        const ci = cred.indexOf(':');
+        state.auth.type = 'basic';
+        state.auth.username = ci > 0 ? cred.slice(0, ci) : cred;
+        state.auth.password = ci > 0 ? cred.slice(ci + 1) : '';
+      }
+      else if (t === '-F' || t === '--form') {
+        formParts.push(next());
+        if (state.method === 'GET') state.method = 'POST';
+      }
+      else if (t === '--compressed' || t === '-i' || t === '--include' || t === '-s' || t === '--silent' || t === '-k' || t === '--insecure' || t === '-v' || t === '--verbose' || t === '-L' || t === '--location') {
+        // skip flags with no value
+      }
+      else if (t.startsWith('-')) {
+        // unknown flag, try to skip next token if it doesn't start with -
+        if (tokens[i + 1] && !tokens[i + 1].startsWith('-') && !tokens[i + 1].startsWith('http')) i++;
+      }
+      else if (!urlSet) { state.url = t; urlSet = true; }
+    }
+
+    // Detect bearer in Authorization header
+    const authH = state.headers.find(h => h.key.toLowerCase() === 'authorization');
+    if (authH) {
+      if (authH.value.toLowerCase().startsWith('bearer ')) {
+        state.auth.type = 'bearer';
+        state.auth.token = authH.value.slice(7).trim();
+        state.headers = state.headers.filter(h => h !== authH);
+      }
+    }
+
+    // Body handling
+    if (formParts.length) {
+      state.bodyType = 'multipart';
+      formParts.forEach(fp => {
+        const eq = fp.indexOf('=');
+        if (eq > 0) {
+          const key = fp.slice(0, eq);
+          const val = fp.slice(eq + 1);
+          if (val.startsWith('@')) {
+            state.bodyMultipart.push({ enabled: true, key, value: '', type: 'file', file: null, _filename: val.slice(1) });
+          } else {
+            state.bodyMultipart.push({ enabled: true, key, value: val, type: 'text', file: null });
+          }
+        }
+      });
+    } else if (dataParts.length) {
+      const combined = dataParts.join('&');
+      const ct = state.headers.find(h => h.key.toLowerCase() === 'content-type');
+      if (urlEncoded || (ct && ct.value.includes('x-www-form-urlencoded'))) {
+        state.bodyType = 'form';
+        combined.split('&').forEach(p => {
+          const [k, v = ''] = p.split('=');
+          state.bodyForm.push({ enabled: true, key: decodeURIComponent(k || ''), value: decodeURIComponent(v) });
+        });
+      } else {
+        // Try to parse as JSON
+        try { JSON.parse(combined); state.bodyType = 'json'; } catch { state.bodyType = 'text'; }
+        state.bodyText = combined;
+      }
+    }
+
+    // Extract URL params if present
+    try {
+      const u = new URL(state.url);
+      u.searchParams.forEach((v, k) => state.params.push({ enabled: true, key: k, value: v }));
+      state.url = u.origin + u.pathname;
+    } catch {}
+
+    // Fill empty rows
+    if (state.params.length === 0) state.params.push({ enabled: true, key: '', value: '' });
+    if (state.headers.length === 0) state.headers.push({ enabled: true, key: '', value: '' });
+    if (state.bodyForm.length === 0) state.bodyForm.push({ enabled: true, key: '', value: '' });
+    if (state.bodyMultipart.length === 0) state.bodyMultipart.push({ enabled: true, key: '', value: '', type: 'text', file: null });
+
+    // Update UI
+    $('#methodSelect').value = state.method;
+    $('#urlInput').value = state.url;
+    renderKVList('params'); renderKVList('headers'); renderKVList('form');
+    renderMultipart(); renderMultipartPreviews();
+    $('#authType').value = state.auth.type;
+    renderAuthFields();
+    setBodyType(state.bodyType);
+    $('#bodyTextarea').value = state.bodyText;
+    updateBadges();
+
+    if (state.bodyMultipart.some(p => p._filename)) {
+      showToast('Note: file fields imported as placeholders — re-attach files manually');
+    }
+  }
+
+  function buildCurlCommand() {
+    const lines = ['curl --location'];
+    lines.push(`--request ${state.method}`);
+    lines.push(`'${buildFinalURL().replace(/'/g, "'\\''")}'`);
+    state.headers.filter(h => h.enabled && h.key).forEach(h => {
+      lines.push(`--header '${substituteVars(h.key)}: ${substituteVars(h.value).replace(/'/g, "'\\''")}'`);
+    });
+    if (state.auth.type === 'bearer' && state.auth.token) lines.push(`--header 'Authorization: Bearer ${substituteVars(state.auth.token)}'`);
+    if (state.auth.type === 'basic' && state.auth.username) lines.push(`--user '${substituteVars(state.auth.username)}:${substituteVars(state.auth.password)}'`);
+    if (state.auth.type === 'apikey' && state.auth.apiKeyIn === 'header' && state.auth.apiKey) lines.push(`--header '${substituteVars(state.auth.apiKeyName)}: ${substituteVars(state.auth.apiKey)}'`);
+
+    if (state.bodyType === 'json' || state.bodyType === 'text' || state.bodyType === 'xml') {
+      if (state.bodyText) {
+        const ct = state.bodyType === 'json' ? 'application/json' : state.bodyType === 'xml' ? 'application/xml' : 'text/plain';
+        if (!state.headers.find(h => h.key.toLowerCase() === 'content-type' && h.enabled)) lines.push(`--header 'Content-Type: ${ct}'`);
+        lines.push(`--data '${substituteVars(state.bodyText).replace(/'/g, "'\\''")}'`);
+      }
+    } else if (state.bodyType === 'form') {
+      state.bodyForm.filter(f => f.enabled && f.key).forEach(f => {
+        lines.push(`--data-urlencode '${substituteVars(f.key)}=${substituteVars(f.value)}'`);
+      });
+    } else if (state.bodyType === 'multipart') {
+      state.bodyMultipart.filter(f => f.enabled && f.key).forEach(f => {
+        if (f.type === 'file' && f.file) lines.push(`--form '${substituteVars(f.key)}=@${f.file.name}'`);
+        else if (f.type === 'text') lines.push(`--form '${substituteVars(f.key)}=${substituteVars(f.value)}'`);
+      });
+    } else if (state.bodyType === 'binary' && state.bodyBinaryFile) {
+      lines.push(`--data-binary '@${state.bodyBinaryFile.name}'`);
+    }
+    return lines.join(' \\\n  ');
+  }
+
+  // ============ EXPORT / IMPORT ============
+  function exportAll() {
+    const data = { history: state.history, collections: state.collections, environments: state.environments };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'postwoman-export-' + new Date().toISOString().slice(0, 10) + '.json';
+    a.click(); URL.revokeObjectURL(url);
+    showToast('Exported', 'success');
+  }
+  function importAll() {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = 'application/json';
+    input.onchange = e => {
+      const file = e.target.files[0]; if (!file) return;
+      const r = new FileReader();
+      r.onload = ev => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (Array.isArray(data)) state.history = data.concat(state.history).slice(0, 100);
+          else {
+            if (data.history) state.history = data.history.concat(state.history).slice(0, 100);
+            if (data.collections) state.collections = data.collections.concat(state.collections);
+            if (data.environments) state.environments = data.environments.concat(state.environments);
+          }
+          renderSidebar(); renderEnvSelector();
+          showToast('Imported', 'success');
+        } catch { showToast('Invalid file', 'error'); }
+      };
+      r.readAsText(file);
+    };
+    input.click();
+  }
+
+  // ============ MODAL HELPERS ============
+  function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+
+  // ============ RESIZE ============
+  function setupResize() {
+    const handle = $('#resizeHandle');
+    const container = $('#splitContainer');
+    let dragging = false;
+    handle.addEventListener('mousedown', e => { dragging = true; handle.classList.add('dragging'); document.body.style.cursor = 'row-resize'; e.preventDefault(); });
+    document.addEventListener('mousemove', e => {
+      if (!dragging) return;
+      const rect = container.getBoundingClientRect();
+      const pct = Math.max(15, Math.min(85, ((e.clientY - rect.top) / rect.height) * 100));
+      container.style.gridTemplateRows = `${pct}% 6px 1fr`;
+    });
+    document.addEventListener('mouseup', () => {
+      if (dragging) { dragging = false; handle.classList.remove('dragging'); document.body.style.cursor = ''; }
+    });
+  }
+
+  // ============ INIT ============
+  function init() {
+    $('#methodSelect').addEventListener('change', e => state.method = e.target.value);
+    $('#urlInput').addEventListener('input', e => {
+      state.url = e.target.value;
+      e.target.classList.toggle('has-vars', /\{\{[^}]+\}\}/.test(e.target.value));
+    });
+    $('#urlInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendRequest(); });
+    $('#sendBtn').addEventListener('click', sendRequest);
+    document.querySelectorAll('.body-type').forEach(b => b.addEventListener('click', () => setBodyType(b.dataset.body)));
+    $('#bodyTextarea').addEventListener('input', e => { state.bodyText = e.target.value; updateBadges(); });
+    $('#authType').addEventListener('change', e => { state.auth.type = e.target.value; renderAuthFields(); });
+    $('#newRequestBtn').addEventListener('click', newRequest);
+    $('#searchSidebar').addEventListener('input', renderSidebar);
+    $('#exportBtn').addEventListener('click', exportAll);
+    $('#importBtn').addEventListener('click', importAll);
+    $('#saveBtn').addEventListener('click', openSaveModal);
+    $('#manageEnvBtn').addEventListener('click', openEnvModal);
+    $('#curlImportBtn').addEventListener('click', openCurlImport);
+    $('#curlExportBtn').addEventListener('click', openCurlExport);
+    $('#curlActionBtn').addEventListener('click', curlAction);
+    $('#envSelector').addEventListener('change', e => {
+      state.activeEnv = e.target.value;
+      const active = state.environments.find(env => env.id === state.activeEnv);
+      $('#envLabel').textContent = active ? active.name : 'none';
+    });
+
+    document.querySelectorAll('.sidebar-tab').forEach(t => t.addEventListener('click', () => {
+      sidebarMode = t.dataset.stab;
+      document.querySelectorAll('.sidebar-tab').forEach(x => x.classList.toggle('active', x === t));
+      renderSidebar();
+    }));
+
+    document.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); sendRequest(); }
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); openSaveModal(); }
+      if (e.key === 'Escape') document.querySelectorAll('.modal-backdrop.show').forEach(m => m.classList.remove('show'));
+    });
+
+    // close modal on backdrop click
+    document.querySelectorAll('.modal-backdrop').forEach(m => {
+      m.addEventListener('click', e => { if (e.target === m) m.classList.remove('show'); });
+    });
+
+    setupTabs();
+    setupResize();
+    setupBinaryBody();
+    renderKVList('params'); renderKVList('headers'); renderKVList('form');
+    renderMultipart(); renderMultipartPreviews();
+    renderAuthFields();
+    setBodyType('none');
+    updateBadges();
+    renderSidebar();
+    renderEnvSelector();
+  }
+
+  // expose for inline
+  window.addKVRow = addKVRow;
+  window.addPresetHeaders = addPresetHeaders;
+  window.addMultipartRow = addMultipartRow;
+  window.beautifyJSON = beautifyJSON;
+  window.minifyJSON = minifyJSON;
+  window.copyResponse = copyResponse;
+  window.downloadResponse = downloadResponse;
+  window.closeModal = closeModal;
+  window.confirmSave = confirmSave;
+  window.createEnvironment = createEnvironment;
+
+  init();
+</script>
+</body>
+</html>
